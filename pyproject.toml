@@ -1,0 +1,115 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cloudprint-sdk"
+version = "0.1.0"
+description = "Synchronous and asynchronous Python clients for the CloudPrint public API"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "CloudPrint" }]
+keywords = ["cloudprint", "printing", "pdf", "zpl", "shipping-labels"]
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Typing :: Typed",
+]
+dependencies = [
+  "anyio>=4.5,<5",
+  "cryptography>=44",
+  "httpx>=0.28.1,<1",
+  "pydantic>=2.10,<3",
+  "PyJWT>=2.12,<3",
+  "typing-extensions>=4.12.2",
+]
+
+[project.urls]
+Homepage = "https://cloudprint.me"
+Documentation = "https://cloudprint.me/docs/"
+OpenAPI = "https://public-api.cloudprint.me/openapi.json"
+Source = "https://github.com/cloudprint-me/cloudprint-python"
+Issues = "https://github.com/cloudprint-me/cloudprint-python/issues"
+Changelog = "https://github.com/cloudprint-me/cloudprint-python/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+test = ["pytest>=8.4", "pytest-asyncio>=1", "jsonschema>=4.23"]
+dev = [
+  { include-group = "test" },
+  "build>=1.2",
+  "coverage>=7.8,<8",
+  "pyright>=1.1.405",
+  "ruff==0.17.8",
+  "unasyncd==0.10.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cloudprint_sdk"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/tests",
+  "/scripts",
+  "/examples",
+  "/docs/applications.md",
+  "/docs/printing.md",
+  "/README.md",
+  "/LICENSE",
+  "/pyproject.toml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source_dirs = ["src"]
+relative_files = true
+
+[tool.coverage.report]
+fail_under = 85
+precision = 2
+
+[tool.pyright]
+include = ["src", "examples"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.unasyncd]
+files = { "src/cloudprint_sdk/_async.py" = "src/cloudprint_sdk/_sync.py" }
+add_editors_note = true
+ruff_fix = true
+ruff_format = true
+
+[tool.unasyncd.add_replacements]
+AsyncCloudPrint = "CloudPrint"
+AsyncBearerClient = "BearerClient"
+AsyncApplication = "Application"
+AsyncDownloads = "Downloads"
+AsyncPrinting = "Printing"
+"httpx.AsyncClient" = "httpx.Client"
+"httpx.AsyncBaseTransport" = "httpx.BaseTransport"
+aiter_bytes = "iter_bytes"
+aread = "read"
+async_file = "sync_file"
+"._files.async_cleanup" = "contextlib.nullcontext"
+async_upload = "sync_upload"
+async_read = "sync_read"
+async_sign = "sign"
+aclose = "close"

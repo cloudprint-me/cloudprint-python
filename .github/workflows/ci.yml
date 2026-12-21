@@ -1,0 +1,72 @@
+name: Python SDK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install . --group test
+      - run: python -m pytest
+      - name: Check published contract
+        if: matrix.python == '3.13' && github.event_name != 'pull_request'
+        run: |
+          curl --fail --silent --show-error --retry 2 --max-time 30 \
+            https://public-api.cloudprint.me/openapi.json -o "$RUNNER_TEMP/public.json"
+          CLOUDPRINT_OPENAPI="$RUNNER_TEMP/public.json" python -m pytest tests/test_contract.py
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e . --group dev
+      - run: python scripts/sync_openapi.py --check
+      - run: unasyncd --check --no-cache
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pyright
+      - name: Measure SDK line coverage
+        run: |
+          python -m coverage run -m pytest
+          python -m coverage report
+          python -m coverage xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-coverage
+          path: coverage.xml
+          if-no-files-found: error
+          retention-days: 7
+      - run: python -m build
+      - name: Verify the wheel built from the source distribution
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/python" -m pip install dist/*.whl
+          "$RUNNER_TEMP/clean/bin/python" -m pip check
+          "$RUNNER_TEMP/clean/bin/python" -I -c '
+          from importlib.resources import files
+          from cloudprint_sdk import CloudPrint, AsyncCloudPrint, Application, Downloads
+          assert files("cloudprint_sdk").joinpath("py.typed").is_file()
+          '
