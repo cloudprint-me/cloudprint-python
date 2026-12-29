@@ -180,14 +180,14 @@ when required. The SDK attaches tokens automatically.
 ## Run the application examples
 
 Set `CLOUDPRINT_APP_CLIENT_ID`, `CLOUDPRINT_KEY_ID` and `CLOUDPRINT_PRIVATE_KEY_PATH`.
-From the SDK directory, use [application.py](https://github.com/cloudprint-me/cloudprint-python/blob/main/examples/application.py) for read-only requests.
+Download [application.py](https://github.com/cloudprint-me/cloudprint-python/blob/main/examples/application.py) and run these read-only commands from the directory where you saved it.
 
 ```sh
-python examples/application.py printers "$INSTALLATION_ID"
-python examples/application.py accounts
+python application.py printers "$INSTALLATION_ID"
+python application.py accounts
 ```
 
-Run `python examples/application.py provision --help` for the required inputs.
+Run `python application.py provision --help` for the required inputs.
 Creating an account requires `--create`, a customer ID, a name, a saved idempotency key,
 `CLOUDPRINT_RETURN_URI` and the corresponding saved `CLOUDPRINT_STATE`. The command
 prints the relationship ID and status only.

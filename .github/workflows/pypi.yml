@@ -1,0 +1,102 @@
+name: Publish to PyPI
+
+on:
+  repository_dispatch:
+    types: [publish-pypi]
+
+permissions: {}
+
+concurrency:
+  group: pypi-release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ github.event.client_payload.version }}
+  COMMIT: ${{ github.event.client_payload.commit }}
+  WHEEL_SHA256: ${{ github.event.client_payload.wheel_sha256 }}
+  SDIST_SHA256: ${{ github.event.client_payload.sdist_sha256 }}
+
+jobs:
+  build:
+    if: &authorized >-
+      github.repository == 'cloudprint-me/cloudprint-python' &&
+      github.actor == 'cloudprint-bot[bot]' &&
+      github.triggering_actor == github.actor &&
+      github.event.sender.id == 371796268 &&
+      github.ref == 'refs/heads/main' &&
+      github.sha == github.event.client_payload.commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - &verify-release
+        name: Verify the dispatch, main and release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$ ]] || exit 1
+          [[ "$COMMIT" == "$GITHUB_SHA" && "$GITHUB_ACTOR_ID" == 371796268 ]] || exit 1
+          [[ "$WHEEL_SHA256" =~ ^[0-9a-f]{64}$ && "$SDIST_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          jq -e --arg wheel "cloudprint_sdk-$VERSION-py3-none-any.whl" \
+                --arg sdist "cloudprint_sdk-$VERSION.tar.gz" '
+            .client_payload.files |
+            . == [$wheel] or . == [$sdist] or . == [$wheel, $sdist] or . == [$sdist, $wheel]
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          tag="refs/tags/v$VERSION"
+          refs=$(git ls-remote --exit-code --refs --sort=refname \
+            "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main "$tag")
+          test "$refs" = "$(printf '%s\trefs/heads/main\n%s\t%s' "$COMMIT" "$COMMIT" "$tag")"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Reproduce the wheel and source distribution
+        run: |
+          mkdir dist
+          docker run --rm --volume "$GITHUB_WORKSPACE:/project:ro" \
+            --volume "$GITHUB_WORKSPACE/dist:/dist" --workdir /project \
+            python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 \
+            sh -ec 'python -m pip install --group build && python -m build --outdir /dist'
+      - &verify-archives
+        name: Verify both distribution digests
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$WHEEL_SHA256  dist/cloudprint_sdk-$VERSION-py3-none-any.whl" | sha256sum --check -
+          echo "$SDIST_SHA256  dist/cloudprint_sdk-$VERSION.tar.gz" | sha256sum --check -
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-distributions
+          path: |
+            dist/cloudprint_sdk-${{ env.VERSION }}-py3-none-any.whl
+            dist/cloudprint_sdk-${{ env.VERSION }}.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: *authorized
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-distributions
+          path: dist
+      - *verify-release
+      - *verify-archives
+      - name: Select only missing distributions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir upload
+          jq -r '.client_payload.files[]' "$GITHUB_EVENT_PATH" | while IFS= read -r file; do
+            cp "dist/$file" upload/
+          done
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: upload/

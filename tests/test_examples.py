@@ -6,6 +6,7 @@ import re
 import runpy
 import sys
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import httpx
 import pytest
@@ -26,7 +27,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 from test_contract import SETUP, operations, sample
 
-from cloudprint_sdk import InvalidResponse
+from cloudprint_sdk import APIError, InvalidResponse
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF_URL = "https://files.example.test/private.pdf?token=synthetic"
@@ -57,7 +58,8 @@ def requests(monkeypatch, tmp_path, key, spec, managed_account):
         calls.append(request)
         path = request.url.path
         if path == "/oauth/token":
-            return httpx.Response(200, json=oauth())
+            form = parse_qs(request.content.decode())
+            return httpx.Response(200, json=oauth(scope=form.get("scope", ["printers:read"])[0]))
         if path.endswith("/access-tokens"):
             permissions = json.loads(request.content)["permissions"]
             return httpx.Response(200, json=issued(permissions=permissions))
@@ -117,10 +119,28 @@ def run_snippets(guide, requests):
     return ns
 
 
-def test_readme_lists_printers(requests, capsys):
-    run_snippets("README.md", requests)
+async def test_readme_examples(requests, capsys):
+    ns = run_snippets("README.md", requests)
     assert requests[-1].url.path.endswith("/printers")
     assert PRINTER in capsys.readouterr().out
+    await ns["list_printers"]()
+    assert PRINTER in capsys.readouterr().out
+
+    assert ns["print_invoice"](PRINTER, "invoice") == JOB
+    assert ns["print_from_url"](PRINTER, PDF_URL, "url") == JOB
+    assert ns["print_label"](PRINTER, "label") == JOB
+    jobs = [r for r in requests if "Idempotency-Key" in r.headers]
+    assert [r.headers["Idempotency-Key"] for r in jobs] == ["invoice", "url", "label"]
+    invoice, remote, label = (json.loads(r.content) for r in jobs)
+    assert invoice["document_filename"] == "invoice.pdf" and invoice["copies"] == 1
+    assert remote["document_url"] == PDF_URL
+    assert label["document_raw_language"] == "zpl"
+    assert ns["job_status"](JOB)
+    with pytest.raises(APIError) as error:
+        ns["job_status"]("limited")
+    assert error.value.status_code == 429
+    output = capsys.readouterr().out
+    assert "429" in output and SETUP not in output and PDF_URL not in output
 
 
 def test_printing_examples(requests):

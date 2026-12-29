@@ -1,24 +1,33 @@
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
 name = "cloudprint-sdk"
 version = "0.1.0"
-description = "Synchronous and asynchronous Python clients for the CloudPrint public API"
+description = "Official CloudPrint SDK for Python. Print PDFs, ZPL shipping labels and receipts on local printers from synchronous and async applications."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "CloudPrint" }]
-keywords = ["cloudprint", "printing", "pdf", "zpl", "shipping-labels"]
+keywords = [
+  "cloudprint", "cloud-printing", "remote-printing", "printing-api", "printer",
+  "pdf", "zpl", "tspl", "cpcl", "escpos", "shipping-labels", "label-printing",
+  "receipt-printing", "thermal-printer", "raw-printing", "sdk", "asyncio",
+]
 classifiers = [
+  "Framework :: AsyncIO",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
+  "Topic :: Printing",
+  "Topic :: Software Development :: Libraries :: Python Modules",
   "Typing :: Typed",
 ]
 dependencies = [
@@ -33,16 +42,19 @@ dependencies = [
 [project.urls]
 Homepage = "https://cloudprint.me"
 Documentation = "https://cloudprint.me/docs/"
+"API Reference" = "https://cloudprint.me/docs/api/v1/"
+Examples = "https://github.com/cloudprint-me/cloudprint-python/tree/main/examples"
 OpenAPI = "https://public-api.cloudprint.me/openapi.json"
 Source = "https://github.com/cloudprint-me/cloudprint-python"
 Issues = "https://github.com/cloudprint-me/cloudprint-python/issues"
 Changelog = "https://github.com/cloudprint-me/cloudprint-python/blob/main/CHANGELOG.md"
 
 [dependency-groups]
+build = ["build==1.6.1"]
 test = ["pytest>=8.4", "pytest-asyncio>=1", "jsonschema>=4.23"]
 dev = [
+  { include-group = "build" },
   { include-group = "test" },
-  "build>=1.2",
   "coverage>=7.8,<8",
   "pyright>=1.1.405",
   "ruff==0.17.8",
@@ -60,6 +72,7 @@ include = [
   "/examples",
   "/docs/applications.md",
   "/docs/printing.md",
+  "/CHANGELOG.md",
   "/README.md",
   "/LICENSE",
   "/pyproject.toml",

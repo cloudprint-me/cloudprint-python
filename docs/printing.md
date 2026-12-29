@@ -220,14 +220,14 @@ input, honor `retry_after` on 429 and use bounded backoff on 503.
 
 ## Run the printing examples
 
-From the SDK directory, use [printing.py](https://github.com/cloudprint-me/cloudprint-python/blob/main/examples/printing.py) with your Account API Client.
+Download [printing.py](https://github.com/cloudprint-me/cloudprint-python/blob/main/examples/printing.py) and run it with your Account API Client from the directory where you saved it.
 
 ```sh
-python examples/printing.py printers
-python examples/printing.py status "$CLOUDPRINT_JOB_ID"
+python printing.py printers
+python printing.py status "$CLOUDPRINT_JOB_ID"
 ```
 
-Run `python examples/printing.py pdf --help` for the required inputs. The `pdf`,
+Run `python printing.py pdf --help` for the required inputs. The `pdf`,
 `zpl` and `url` commands require a printer ID, an idempotency key and explicit
 `--submit`. The URL command reads `CLOUDPRINT_PDF_URL` from the environment.
 
